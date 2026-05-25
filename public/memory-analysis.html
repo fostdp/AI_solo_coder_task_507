@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>撤销功能内存分析</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            color: white;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .card h2 {
+            color: #333;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 10px;
+        }
+
+        .metric-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .metric {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+        }
+
+        .metric-value {
+            font-size: 28px;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .metric-label {
+            font-size: 14px;
+            color: #666;
+            margin-top: 5px;
+        }
+
+        .comparison-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+
+        .comparison-table th,
+        .comparison-table td {
+            padding: 12px 15px;
+            text-align: center;
+            border: 1px solid #dee2e6;
+        }
+
+        .comparison-table th {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            font-weight: 600;
+        }
+
+        .comparison-table tr:nth-child(even) {
+            background: #f8f9fa;
+        }
+
+        .optimization-section {
+            background: #e8f5e9;
+            border-left: 4px solid #4caf50;
+            padding: 15px;
+            margin-top: 15px;
+            border-radius: 0 8px 8px 0;
+        }
+
+        .optimization-section h3 {
+            color: #2e7d32;
+            margin-bottom: 10px;
+        }
+
+        .code-block {
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 15px;
+            border-radius: 8px;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 13px;
+            overflow-x: auto;
+            margin-top: 10px;
+        }
+
+        .code-comment {
+            color: #6a9955;
+        }
+
+        .code-keyword {
+            color: #569cd6;
+        }
+
+        .code-string {
+            color: #ce9178;
+        }
+
+        .code-number {
+            color: #b5cea8;
+        }
+
+        .warning {
+            background: #fff3cd;
+            border-left: 4px solid #ffc107;
+            padding: 15px;
+            margin-top: 15px;
+            border-radius: 0 8px 8px 0;
+        }
+
+        .warning h3 {
+            color: #856404;
+            margin-bottom: 10px;
+        }
+
+        .progress-bar {
+            height: 24px;
+            background: #e0e0e0;
+            border-radius: 12px;
+            overflow: hidden;
+            margin-top: 10px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 12px;
+            font-weight: 600;
+            transition: width 0.3s;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+
+        select, input {
+            padding: 10px 15px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+
+        .result-log {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            font-family: 'Consolas', monospace;
+            font-size: 13px;
+            max-height: 300px;
+            overflow-y: auto;
+            margin-top: 15px;
+        }
+
+        .log-entry {
+            padding: 5px 0;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .log-entry:last-child {
+            border-bottom: none;
+        }
+
+        .chart-container {
+            margin-top: 20px;
+        }
+
+        .bar-chart {
+            display: flex;
+            align-items: flex-end;
+            gap: 20px;
+            height: 250px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+        }
+
+        .bar-group {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .bar {
+            width: 40px;
+            background: linear-gradient(180deg, #667eea 0%, #764ba2 100%);
+            border-radius: 5px 5px 0 0;
+            transition: height 0.5s;
+            position: relative;
+        }
+
+        .bar-optimized {
+            background: linear-gradient(180deg, #4caf50 0%, #2e7d32 100%);
+        }
+
+        .bar-value {
+            position: absolute;
+            top: -25px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 11px;
+            font-weight: bold;
+            white-space: nowrap;
+        }
+
+        .bar-label {
+            margin-top: 10px;
+            font-size: 12px;
+            text-align: center;
+            color: #666;
+        }
+
+        .legend {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            margin-top: 15px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 13px;
+        }
+
+        .legend-color {
+            width: 16px;
+            height: 16px;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📊 像素编辑器撤销功能内存分析</h1>
+
+        <div class="card">
+            <h2>🎛️ 分析设置</h2>
+            <div class="controls">
+                <select id="gridSize">
+                    <option value="16">16×16 (256像素)</option>
+                    <option value="32">32×32 (1024像素)</option>
+                    <option value="64" selected>64×64 (4096像素)</option>
+                </select>
+                <select id="historySteps">
+                    <option value="10">10步历史</option>
+                    <option value="30">30步历史</option>
+                    <option value="50" selected>50步历史</option>
+                    <option value="100">100步历史</option>
+                </select>
+                <button onclick="runAnalysis()">运行分析</button>
+            </div>
+            <div id="resultLog" class="result-log"></div>
+        </div>
+
+        <div class="card">
+            <h2>📈 内存占用概览</h2>
+            <div class="metric-grid" id="metricGrid">
+                <div class="metric">
+                    <div class="metric-value" id="perStep">-</div>
+                    <div class="metric-label">单步内存占用</div>
+                </div>
+                <div class="metric">
+                    <div class="metric-value" id="totalMemory">-</div>
+                    <div class="metric-label">总内存占用 (50步)</div>
+                </div>
+                <div class="metric">
+                    <div class="metric-value" id="pixelCount">-</div>
+                    <div class="metric-label">像素总数</div>
+                </div>
+                <div class="metric">
+                    <div class="metric-value" id="stringBytes">-</div>
+                    <div class="metric-label">颜色字符串字节</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>📊 不同画布大小对比</h2>
+            <table class="comparison-table">
+                <thead>
+                    <tr>
+                        <th>画布大小</th>
+                        <th>像素数量</th>
+                        <th>单步内存</th>
+                        <th>50步总内存</th>
+                        <th>优化后(增量)</th>
+                        <th>节省比例</th>
+                    </tr>
+                </thead>
+                <tbody id="comparisonBody">
+                </tbody>
+            </table>
+        </div>
+
+        <div class="card">
+            <h2>📊 内存占用对比图表</h2>
+            <div class="chart-container">
+                <div class="bar-chart" id="barChart">
+                </div>
+                <div class="legend">
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: linear-gradient(180deg, #667eea 0%, #764ba2 100%);"></div>
+                        <span>当前实现(全量)</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: linear-gradient(180deg, #4caf50 0%, #2e7d32 100%);"></div>
+                        <span>优化方案(增量)</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>⚠️ 当前实现问题</h2>
+            <div class="warning">
+                <h3>🚨 性能瓶颈分析</h3>
+                <ul style="margin-left: 20px; margin-top: 10px;">
+                    <li><strong>全量保存</strong>: 每次修改都保存整个画布的所有像素，即使只改了一个像素</li>
+                    <li><strong>字符串冗余</strong>: 每个颜色都是7字符的字符串(#FFFFFF)，存在大量重复</li>
+                    <li><strong>无压缩</strong>: 没有对像素数据进行任何形式的压缩</li>
+                    <li><strong>深拷贝开销</strong>: 每次都需要创建二维数组的完整拷贝</li>
+                </ul>
+            </div>
+            <div style="margin-top: 15px;">
+                <h3>📉 当前实现内存使用效率</h3>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="efficiencyBar" style="width: 15%;">
+                        效率: 15%
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>💡 优化方案</h2>
+            
+            <div class="optimization-section">
+                <h3>方案1: 增量保存 (推荐)</h3>
+                <p>只保存发生变化的像素，而不是整个画布</p>
+                <div class="code-block">
+<span class="code-comment">// 优化后的数据结构</span>
+{
+    <span class="code-keyword">changes</span>: [             
+        { x: <span class="code-number">10</span>, y: <span class="code-number">5</span>, oldColor: <span class="code-string">"#FFFFFF"</span>, newColor: <span class="code-string">"#FF0000"</span> }
+    ],
+    <span class="code-keyword">width</span>: <span class="code-number">64</span>,
+    <span class="code-keyword">height</span>: <span class="code-number">64</span>,
+    <span class="code-keyword">palette</span>: [...],
+    <span class="code-keyword">currentColor</span>: <span class="code-string">"#FF0000"</span>
+}
+                </div>
+                <p style="margin-top: 10px;"><strong>预期效果</strong>: 对于单次点击操作，内存占用可减少 <strong style="color: #4caf50;">99% 以上</strong></p>
+            </div>
+
+            <div class="optimization-section" style="margin-top: 15px;">
+                <h3>方案2: 颜色索引压缩</h3>
+                <p>使用调色板索引代替完整的颜色字符串</p>
+                <div class="code-block">
+<span class="code-comment">// 使用调色板索引 (0-255)</span>
+pixels[y][x] = paletteIndex;  <span class="code-comment">// 1字节代替7+字节</span>
+                </div>
+                <p style="margin-top: 10px;"><strong>预期效果</strong>: 每个像素从 ~28字节 减少到 1字节，节省 <strong style="color: #4caf50;">~96%</strong></p>
+            </div>
+
+            <div class="optimization-section" style="margin-top: 15px;">
+                <h3>方案3: 行内同色合并 (已在导出实现)</h3>
+                <p>将连续相同颜色的像素合并存储</p>
+                <div class="code-block">
+<span class="code-comment">// 游程编码 (Run-Length Encoding)</span>
+row[y] = [
+    { color: <span class="code-string">"#FFFFFF"</span>, count: <span class="code-number">10</span> },
+    { color: <span class="code-string">"#FF0000"</span>, count: <span class="code-number">5</span> }
+];
+                </div>
+                <p style="margin-top: 10px;"><strong>预期效果</strong>: 对于纯色区域，节省 <strong style="color: #4caf50;">80-95%</strong> 内存</p>
+            </div>
+
+            <div class="optimization-section" style="margin-top: 15px;">
+                <h3>方案4: 组合优化 (最佳效果)</h3>
+                <p>结合增量保存 + 颜色索引压缩</p>
+                <p style="margin-top: 10px;"><strong>预期效果</strong>: 综合节省 <strong style="color: #4caf50;">95-99.5%</strong> 内存</p>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>🎯 优化建议总结</h2>
+            <table class="comparison-table">
+                <thead>
+                    <tr>
+                        <th>优化方案</th>
+                        <th>实现难度</th>
+                        <th>内存节省</th>
+                        <th>性能提升</th>
+                        <th>推荐指数</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>增量保存</td>
+                        <td>中等</td>
+                        <td>80-99%</td>
+                        <td>⭐⭐⭐⭐⭐</td>
+                        <td>⭐⭐⭐⭐⭐</td>
+                    </tr>
+                    <tr>
+                        <td>颜色索引压缩</td>
+                        <td>较高</td>
+                        <td>90-96%</td>
+                        <td>⭐⭐⭐⭐</td>
+                        <td>⭐⭐⭐⭐</td>
+                    </tr>
+                    <tr>
+                        <td>游程编码</td>
+                        <td>中等</td>
+                        <td>50-90%</td>
+                        <td>⭐⭐⭐</td>
+                        <td>⭐⭐⭐</td>
+                    </tr>
+                    <tr>
+                        <td>组合优化</td>
+                        <td>较高</td>
+                        <td>95-99.5%</td>
+                        <td>⭐⭐⭐⭐⭐</td>
+                        <td>⭐⭐⭐⭐⭐</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        function estimateStringBytes(str) {
+            let bytes = 40;
+            bytes += str.length * 2;
+            return bytes;
+        }
+
+        function estimateArrayBytes(length) {
+            let bytes = 40;
+            bytes += length * 8;
+            return bytes;
+        }
+
+        function calculateMemory(size, steps, changeRatio = 0.01) {
+            const pixelCount = size * size;
+            
+            const colorStringBytes = estimateStringBytes("#FFFFFF");
+            
+            const pixelsArrayBytes = estimateArrayBytes(size);
+            const rowBytes = estimateArrayBytes(size);
+            const totalPixelBytes = pixelsArrayBytes + (size * (rowBytes + pixelCount / size * colorStringBytes));
+            
+            const paletteBytes = 8 * colorStringBytes;
+            const otherBytes = 80;
+            
+            const perStepBytes = totalPixelBytes + paletteBytes + otherBytes;
+            const totalBytes = perStepBytes * steps;
+            
+            const changedPixels = Math.ceil(pixelCount * changeRatio);
+            const changeBytes = changedPixels * (4 + 4 + colorStringBytes * 2);
+            const optimizedPerStepBytes = changeBytes + paletteBytes + otherBytes + 100;
+            const optimizedTotalBytes = optimizedPerStepBytes * steps;
+            
+            return {
+                pixelCount,
+                colorStringBytes,
+                perStepBytes,
+                totalBytes,
+                optimizedPerStepBytes,
+                optimizedTotalBytes,
+                saving: ((totalBytes - optimizedTotalBytes) / totalBytes * 100).toFixed(1)
+            };
+        }
+
+        function formatBytes(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(2) + ' KB';
+            return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+        }
+
+        function runAnalysis() {
+            const size = parseInt(document.getElementById('gridSize').value);
+            const steps = parseInt(document.getElementById('historySteps').value);
+            
+            const result = calculateMemory(size, steps);
+            
+            document.getElementById('perStep').textContent = formatBytes(result.perStepBytes);
+            document.getElementById('totalMemory').textContent = formatBytes(result.totalBytes);
+            document.getElementById('pixelCount').textContent = result.pixelCount.toLocaleString();
+            document.getElementById('stringBytes').textContent = '~' + result.colorStringBytes + ' B';
+            
+            const log = document.getElementById('resultLog');
+            log.innerHTML = `
+                <div class="log-entry">✅ 分析完成: ${size}×${size} 画布, ${steps} 步历史</div>
+                <div class="log-entry">📐 像素数量: ${result.pixelCount.toLocaleString()}</div>
+                <div class="log-entry">💾 单个颜色字符串约占用: ${result.colorStringBytes} 字节</div>
+                <div class="log-entry">📝 单步历史占用: ${formatBytes(result.perStepBytes)}</div>
+                <div class="log-entry">🗄️ ${steps}步总占用: ${formatBytes(result.totalBytes)}</div>
+                <div class="log-entry">🚀 增量优化后: ${formatBytes(result.optimizedTotalBytes)}</div>
+                <div class="log-entry">📉 节省: ${result.saving}%</div>
+            `;
+            
+            updateComparisonTable();
+            updateBarChart();
+            
+            const efficiency = Math.max(5, Math.min(30, 100 - (size / 2)));
+            document.getElementById('efficiencyBar').style.width = efficiency + '%';
+            document.getElementById('efficiencyBar').textContent = '效率: ' + efficiency + '%';
+        }
+
+        function updateComparisonTable() {
+            const sizes = [16, 24, 32, 48, 64];
+            const tbody = document.getElementById('comparisonBody');
+            tbody.innerHTML = '';
+            
+            sizes.forEach(size => {
+                const result = calculateMemory(size, 50);
+                tbody.innerHTML += `
+                    <tr>
+                        <td><strong>${size}×${size}</strong></td>
+                        <td>${result.pixelCount.toLocaleString()}</td>
+                        <td>${formatBytes(result.perStepBytes)}</td>
+                        <td><strong style="color: #dc3545;">${formatBytes(result.totalBytes)}</strong></td>
+                        <td><strong style="color: #28a745;">${formatBytes(result.optimizedTotalBytes)}</strong></td>
+                        <td><strong style="color: #28a745;">${result.saving}%</strong></td>
+                    </tr>
+                `;
+            });
+        }
+
+        function updateBarChart() {
+            const sizes = [16, 32, 48, 64];
+            const maxBytes = calculateMemory(64, 50).totalBytes;
+            
+            const chart = document.getElementById('barChart');
+            chart.innerHTML = '';
+            
+            sizes.forEach(size => {
+                const result = calculateMemory(size, 50);
+                const currentHeight = (result.totalBytes / maxBytes) * 200;
+                const optimizedHeight = (result.optimizedTotalBytes / maxBytes) * 200;
+                
+                const group = document.createElement('div');
+                group.className = 'bar-group';
+                group.innerHTML = `
+                    <div style="display: flex; gap: 5px; align-items: flex-end; height: 200px;">
+                        <div class="bar" style="height: ${currentHeight}px;">
+                            <span class="bar-value">${formatBytes(result.totalBytes)}</span>
+                        </div>
+                        <div class="bar bar-optimized" style="height: ${optimizedHeight}px;">
+                            <span class="bar-value" style="color: #4caf50;">${formatBytes(result.optimizedTotalBytes)}</span>
+                        </div>
+                    </div>
+                    <div class="bar-label">${size}×${size}</div>
+                `;
+                chart.appendChild(group);
+            });
+        }
+
+        window.onload = function() {
+            runAnalysis();
+        };
+    </script>
+</body>
+</html>

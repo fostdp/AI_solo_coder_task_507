@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>像素图标编辑器</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🎨 像素图标编辑器</h1>
+            <div class="header-actions">
+                <input type="text" id="artworkName" placeholder="作品名称">
+                <button id="saveBtn">💾 保存</button>
+                <button id="loadBtn">📂 加载</button>
+                <button id="exportBtn">📤 导出PNG</button>
+                <button id="templatesBtn">📦 模板库</button>
+            </div>
+        </header>
+
+        <div class="main-content">
+            <aside class="sidebar">
+                <div class="tools">
+                    <h3>工具</h3>
+                    <div class="tool-buttons">
+                        <button id="brushTool" class="tool-btn active">🖌️ 画笔</button>
+                        <button id="eraserTool" class="tool-btn">🧹 橡皮擦</button>
+                        <button id="fillTool" class="tool-btn">🪣 填充</button>
+                    </div>
+                </div>
+
+                <div class="history-controls">
+                    <h3>历史</h3>
+                    <div class="history-buttons">
+                        <button id="undoBtn">↩️ 撤销</button>
+                        <button id="redoBtn">↪️ 重做</button>
+                    </div>
+                    <div id="memoryStats" style="margin-top: 10px; padding: 10px; background: #f8f9fa; border-radius: 6px;"></div>
+                </div>
+
+                <div class="recommended-palettes">
+                    <h3>🎨 推荐调色板</h3>
+                    <input type="text" id="paletteSearch" placeholder="搜索调色板..." class="palette-search">
+                    <div id="paletteList" class="palette-list"></div>
+                </div>
+
+                <div class="grid-size">
+                    <h3>画布大小</h3>
+                    <div class="size-controls">
+                        <label>宽: <input type="number" id="gridWidth" value="16" min="4" max="64"></label>
+                        <label>高: <input type="number" id="gridHeight" value="16" min="4" max="64"></label>
+                        <button id="resizeBtn">应用</button>
+                    </div>
+                </div>
+
+                <div class="palette-section">
+                    <h3>调色板</h3>
+                    <div class="color-picker">
+                        <input type="color" id="colorPicker" value="#000000">
+                        <button id="addColorBtn">+ 添加到调色板</button>
+                    </div>
+                    <div id="palette" class="palette"></div>
+                </div>
+            </aside>
+
+            <main class="canvas-container">
+                <div id="canvasWrapper" class="canvas-wrapper">
+                    <div id="pixelCanvas" class="pixel-canvas"></div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <div id="loadModal" class="modal">
+        <div class="modal-content">
+            <span class="close">&times;</span>
+            <h2>加载作品</h2>
+            <div id="artworkList" class="artwork-list"></div>
+        </div>
+    </div>
+
+    <div id="templatesModal" class="modal">
+        <div class="modal-content modal-large">
+            <span class="close">&times;</span>
+            <h2>📦 模板库</h2>
+            <div class="template-filters">
+                <select id="categoryFilter">
+                    <option value="全部">全部</option>
+                    <option value="游戏">游戏</option>
+                    <option value="图标">图标</option>
+                    <option value="表情">表情</option>
+                    <option value="节日">节日</option>
+                    <option value="科幻">科幻</option>
+                    <option value="动物">动物</option>
+                    <option value="食物">食物</option>
+                    <option value="建筑">建筑</option>
+                    <option value="自然">自然</option>
+                </select>
+                <select id="difficultyFilter">
+                    <option value="全部">全部难度</option>
+                    <option value="简单">简单</option>
+                    <option value="中等">中等</option>
+                    <option value="困难">困难</option>
+                </select>
+                <select id="sortFilter">
+                    <option value="热度">按热度</option>
+                    <option value="名称">按名称</option>
+                    <option value="难度">按难度</option>
+                </select>
+                <input type="text" id="templateSearch" placeholder="搜索模板名称或标签...">
+            </div>
+            <div id="templateGrid" class="template-grid"></div>
+        </div>
+    </div>
+
+    <script src="templates.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>

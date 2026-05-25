@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>像素编辑器测试</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            color: white;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .test-section {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .test-section h2 {
+            color: #333;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 10px;
+        }
+
+        .test-controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #f0f0f0;
+            color: #333;
+        }
+
+        .btn-secondary:hover {
+            background: #e0e0e0;
+        }
+
+        .test-results {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 15px;
+            max-height: 400px;
+            overflow-y: auto;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 13px;
+        }
+
+        .test-result {
+            padding: 8px 12px;
+            margin-bottom: 5px;
+            border-radius: 4px;
+        }
+
+        .test-pass {
+            background: #d4edda;
+            color: #155724;
+            border-left: 4px solid #28a745;
+        }
+
+        .test-fail {
+            background: #f8d7da;
+            color: #721c24;
+            border-left: 4px solid #dc3545;
+        }
+
+        .test-info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border-left: 4px solid #17a2b8;
+        }
+
+        .test-summary {
+            margin-top: 15px;
+            padding: 15px;
+            background: #fff3cd;
+            border-radius: 8px;
+            border-left: 4px solid #ffc107;
+        }
+
+        .summary-item {
+            margin: 5px 0;
+            font-weight: 500;
+        }
+
+        .canvas-preview {
+            display: none;
+        }
+
+        .performance-chart {
+            margin-top: 20px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 8px;
+        }
+
+        .bar-container {
+            display: flex;
+            align-items: center;
+            margin: 10px 0;
+        }
+
+        .bar-label {
+            width: 200px;
+            font-size: 13px;
+            font-weight: 500;
+        }
+
+        .bar {
+            height: 30px;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            padding-right: 10px;
+            color: white;
+            font-weight: 600;
+            font-size: 12px;
+            transition: width 0.5s ease;
+            min-width: 50px;
+        }
+
+        .bar-optimized {
+            background: linear-gradient(90deg, #28a745 0%, #20c997 100%) !important;
+        }
+
+        .bar-original {
+            background: linear-gradient(90deg, #dc3545 0%, #fd7e14 100%) !important;
+        }
+
+        .comparison-table {
+            width: 100%;
+            margin-top: 20px;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+
+        .comparison-table th,
+        .comparison-table td {
+            padding: 10px;
+            text-align: center;
+            border: 1px solid #dee2e6;
+        }
+
+        .comparison-table th {
+            background: #667eea;
+            color: white;
+        }
+
+        .comparison-table tr:nth-child(even) {
+            background: #f8f9fa;
+        }
+
+        .improvement {
+            color: #28a745;
+            font-weight: bold;
+        }
+
+        .regression {
+            color: #dc3545;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎨 像素编辑器测试套件</h1>
+
+        <div class="test-section">
+            <h2>📚 撤销栈功能测试</h2>
+            <div class="test-controls">
+                <button class="btn-primary" onclick="runUndoTests()">运行撤销栈测试</button>
+                <button class="btn-secondary" onclick="clearUndoResults()">清空结果</button>
+            </div>
+            <div id="undoResults" class="test-results"></div>
+            <div id="undoSummary" class="test-summary" style="display: none;"></div>
+        </div>
+
+        <div class="test-section">
+            <h2>⚡ 导出性能测试 (优化版 vs 原版)</h2>
+            <div class="test-controls">
+                <button class="btn-primary" onclick="runExportPerformanceTests()">运行性能对比测试</button>
+                <button class="btn-secondary" onclick="clearExportResults()">清空结果</button>
+            </div>
+            <div id="exportResults" class="test-results"></div>
+            <div id="exportChart" class="performance-chart" style="display: none;"></div>
+            <div id="exportSummary" class="test-summary" style="display: none;"></div>
+        </div>
+
+        <div class="test-section">
+            <h2>🎨 颜色状态恢复测试</h2>
+            <div class="test-controls">
+                <button class="btn-primary" onclick="runColorStateTests()">运行颜色状态测试</button>
+                <button class="btn-secondary" onclick="clearColorResults()">清空结果</button>
+            </div>
+            <div id="colorResults" class="test-results"></div>
+            <div id="colorSummary" class="test-summary" style="display: none;"></div>
+        </div>
+
+        <div class="test-section">
+            <h2>🧪 综合功能测试</h2>
+            <div class="test-controls">
+                <button class="btn-primary" onclick="runAllTests()">运行所有测试</button>
+            </div>
+            <div id="allResults" class="test-results"></div>
+            <div id="allSummary" class="test-summary" style="display: none;"></div>
+        </div>
+    </div>
+
+    <div class="canvas-preview">
+        <div id="pixelCanvas"></div>
+        <input type="text" id="artworkName" value="Test">
+        <input type="number" id="gridWidth" value="16">
+        <input type="number" id="gridHeight" value="16">
+        <button id="undoBtn"></button>
+        <button id="redoBtn"></button>
+        <div id="palette"></div>
+        <div id="paletteList"></div>
+    </div>
+
+    <script src="templates.js"></script>
+    <script src="app.js"></script>
+    <script>
+        let editor;
+        let undoPassCount = 0;
+        let undoFailCount = 0;
+        let exportPassCount = 0;
+        let exportFailCount = 0;
+        let colorPassCount = 0;
+        let colorFailCount = 0;
+
+        function initEditor() {
+            editor = new PixelEditor();
+        }
+
+        function logResult(elementId, message, type = 'info') {
+            const results = document.getElementById(elementId);
+            const div = document.createElement('div');
+            div.className = `test-result test-${type}`;
+            div.textContent = message;
+            results.appendChild(div);
+            results.scrollTop = results.scrollHeight;
+        }
+
+        function assert(condition, message) {
+            return {
+                pass: condition,
+                message: message
+            };
+        }
+
+        function runUndoTests() {
+            initEditor();
+            undoPassCount = 0;
+            undoFailCount = 0;
+            const results = document.getElementById('undoResults');
+            results.innerHTML = '';
+
+            logResult('undoResults', '🧪 开始撤销栈功能测试...', 'info');
+            logResult('undoResults', '----------------------------------------', 'info');
+
+            const tests = [
+                testInitialHistory,
+                testSingleUndo,
+                testMultipleUndos,
+                testUndoRedo,
+                testUndoBoundary,
+                testRedoBoundary,
+                testHistoryAfterNewAction,
+                testFloodFillUndo,
+                testResizeUndo,
+                testHistorySizeLimit,
+                testHistoryIndexConsistency,
+                testUndoRedoPixelAccuracy
+            ];
+
+            tests.forEach(test => {
+                initEditor();
+                const result = test();
+                if (result.pass) {
+                    undoPassCount++;
+                    logResult('undoResults', `✅ ${result.message}`, 'pass');
+                } else {
+                    undoFailCount++;
+                    logResult('undoResults', `❌ ${result.message}`, 'fail');
+                }
+            });
+
+            const summary = document.getElementById('undoSummary');
+            summary.style.display = 'block';
+            summary.innerHTML = `
+                <div class="summary-item">✅ 通过: ${undoPassCount} 项</div>
+                <div class="summary-item">❌ 失败: ${undoFailCount} 项</div>
+                <div class="summary-item">📊 通过率: ${((undoPassCount / tests.length) * 100).toFixed(1)}%</div>
+            `;
+        }
+
+        function testInitialHistory() {
+            const result = editor.history.length === 1 && editor.historyIndex === 0;
+            return assert(result, `初始历史记录应包含1条记录，实际: ${editor.history.length}`);
+        }
+
+        function testSingleUndo() {
+            editor.setPixel(0, 0, '#FF0000');
+            editor.saveState();
+            const beforeUndo = editor.pixels[0][0];
+            editor.undo();
+            const afterUndo = editor.pixels[0][0];
+            return assert(beforeUndo === '#FF0000' && afterUndo === '#FFFFFF', 
+                `撤销后像素应恢复白色，撤销前: ${beforeUndo}，撤销后: ${afterUndo}`);
+        }
+
+        function testMultipleUndos() {
+            for (let i = 0; i < 5; i++) {
+                editor.setPixel(0, i, '#FF0000');
+                editor.saveState();
+            }
+            for (let i = 0; i < 3; i++) {
+                editor.undo();
+            }
+            const expectedIndex = editor.history.length - 4;
+            return assert(editor.historyIndex === expectedIndex, 
+                `3次撤销后索引应为${expectedIndex}，实际: ${editor.historyIndex}`);
+        }
+
+        function testUndoRedo() {
+            editor.setPixel(0, 0, '#FF0000');
+            editor.saveState();
+            editor.undo();
+            const afterUndo = editor.pixels[0][0];
+            editor.redo();
+            const afterRedo = editor.pixels[0][0];
+            return assert(afterUndo === '#FFFFFF' && afterRedo === '#FF0000', 
+                `撤销重做后像素应恢复红色，撤销后: ${afterUndo}，重做后: ${afterRedo}`);
+        }
+
+        function testUndoBoundary() {
+            const initialIndex = editor.historyIndex;
+            for (let i = 0; i < 100; i++) {
+                editor.undo();
+            }
+            return assert(editor.historyIndex === initialIndex, 
+                `撤销不应越界，应保持在${initialIndex}，实际: ${editor.historyIndex}`);
+        }
+
+        function testRedoBoundary() {
+            const initialIndex = editor.historyIndex;
+            for (let i = 0; i < 100; i++) {
+                editor.redo();
+            }
+            return assert(editor.historyIndex === initialIndex, 
+                `重做不应越界，应保持在${initialIndex}，实际: ${editor.historyIndex}`);
+        }
+
+        function testHistoryAfterNewAction() {
+            editor.setPixel(0, 0, '#FF0000');
+            editor.saveState();
+            editor.setPixel(0, 1, '#00FF00');
+            editor.saveState();
+            editor.undo();
+            editor.setPixel(0, 2, '#0000FF');
+            editor.saveState();
+            return assert(editor.historyIndex === editor.history.length - 1, 
+                `新操作后重做栈应被清空，索引应为最后一位，实际: ${editor.historyIndex}`);
+        }
+
+        function testFloodFillUndo() {
+            editor.floodFill(0, 0, '#FFFFFF', '#FF0000');
+            editor.saveState();
+            editor.undo();
+            return assert(editor.pixels[0][0] === '#FFFFFF', 
+                `填充撤销后像素应恢复白色，实际: ${editor.pixels[0][0]}`);
+        }
+
+        function testResizeUndo() {
+            editor.resizeCanvas(32, 32);
+            const afterResize = editor.width;
+            editor.undo();
+            const afterUndo = editor.width;
+            return assert(afterResize === 32 && afterUndo === 16, 
+                `调整大小撤销后应恢复16x16，调整后: ${afterResize}，撤销后: ${afterUndo}`);
+        }
+
+        function testHistorySizeLimit() {
+            for (let i = 0; i < 100; i++) {
+                editor.setPixel(0, i % 16, '#FF0000');
+                editor.saveState();
+            }
+            return assert(editor.history.length <= editor.maxHistorySize, 
+                `历史记录不应超过${editor.maxHistorySize}条，实际: ${editor.history.length}`);
+        }
+
+        function testHistoryIndexConsistency() {
+            for (let i = 0; i < 10; i++) {
+                editor.setPixel(0, i, '#FF0000');
+                editor.saveState();
+            }
+            const expectedIndex = editor.history.length - 1;
+            return assert(editor.historyIndex === expectedIndex, 
+                `每次保存后索引应指向最后一条记录，预期${expectedIndex}，实际: ${editor.historyIndex}`);
+        }
+
+        function testUndoRedoPixelAccuracy() {
+            const testPixels = [[0,0,'#FF0000'], [1,1,'#00FF00'], [2,2,'#0000FF']];
+            testPixels.forEach(([x, y, color]) => {
+                editor.setPixel(x, y, color);
+                editor.saveState();
+            });
+            
+            for (let i = 0; i < testPixels.length; i++) {
+                editor.undo();
+            }
+            
+            let allWhite = true;
+            testPixels.forEach(([x, y]) => {
+                if (editor.pixels[y][x] !== '#FFFFFF') {
+                    allWhite = false;
+                }
+            });
+            
+            for (let i = 0; i < testPixels.length; i++) {
+                editor.redo();
+            }
+            
+            let allRestored = true;
+            testPixels.forEach(([x, y, color]) => {
+                if (editor.pixels[y][x] !== color) {
+                    allRestored = false;
+                }
+            });
+            
+            return assert(allWhite && allRestored, 
+                `撤销后所有像素应变白且重做后应完全恢复`);
+        }
+
+        function clearUndoResults() {
+            document.getElementById('undoResults').innerHTML = '';
+            document.getElementById('undoSummary').style.display = 'none';
+        }
+
+        function runExportPerformanceTests() {
+            initEditor();
+            exportPassCount = 0;
+            exportFailCount = 0;
+            const results = document.getElementById('exportResults');
+            results.innerHTML = '';
+
+            logResult('exportResults', '⚡ 开始导出性能对比测试...', 'info');
+            logResult('exportResults', '----------------------------------------', 'info');
+
+            const sizes = [16, 32, 64];
+            const patterns = ['random', 'solid', 'stripes', 'checkerboard'];
+            const performanceData = [];
+
+            patterns.forEach(pattern => {
+                logResult('exportResults', `📐 测试图案: ${pattern}`, 'info');
+                sizes.forEach(size => {
+                    const result = testExportPerformance(size, pattern);
+                    performanceData.push(result);
+                    
+                    if (result.pass) {
+                        exportPassCount++;
+                        logResult('exportResults', `✅ ${result.message}`, 'pass');
+                    } else {
+                        exportFailCount++;
+                        logResult('exportResults', `❌ ${result.message}`, 'fail');
+                    }
+                });
+                logResult('exportResults', '', 'info');
+            });
+
+            renderPerformanceComparison(performanceData);
+
+            const summary = document.getElementById('exportSummary');
+            summary.style.display = 'block';
+            const avgImprovement = (performanceData.reduce((a, b) => a + b.improvement, 0) / performanceData.length).toFixed(1);
+            summary.innerHTML = `
+                <div class="summary-item">✅ 通过: ${exportPassCount} 项</div>
+                <div class="summary-item">❌ 失败: ${exportFailCount} 项</div>
+                <div class="summary-item">📈 平均性能提升: ${avgImprovement}%</div>
+            `;
+        }
+
+        function generateTestPattern(size, pattern) {
+            const pixels = Array(size).fill().map(() => Array(size).fill('#FFFFFF'));
+            
+            switch (pattern) {
+                case 'random':
+                    const colors = ['#FF0000', '#00FF00', '#0000FF', '#FFFF00', '#FF00FF', '#00FFFF', '#000000', '#FFFFFF'];
+                    for (let y = 0; y < size; y++) {
+                        for (let x = 0; x < size; x++) {
+                            pixels[y][x] = colors[Math.floor(Math.random() * colors.length)];
+                        }
+                    }
+                    break;
+                case 'solid':
+                    for (let y = 0; y < size; y++) {
+                        for (let x = 0; x < size; x++) {
+                            pixels[y][x] = '#FF0000';
+                        }
+                    }
+                    break;
+                case 'stripes':
+                    for (let y = 0; y < size; y++) {
+                        for (let x = 0; x < size; x++) {
+                            pixels[y][x] = (x % 4 < 2) ? '#FF0000' : '#FFFFFF';
+                        }
+                    }
+                    break;
+                case 'checkerboard':
+                    for (let y = 0; y < size; y++) {
+                        for (let x = 0; x < size; x++) {
+                            pixels[y][x] = ((x + y) % 2 === 0) ? '#000000' : '#FFFFFF';
+                        }
+                    }
+                    break;
+            }
+            return pixels;
+        }
+
+        function testExportPerformance(size, pattern) {
+            editor.resizeCanvas(size, size);
+            editor.pixels = generateTestPattern(size, pattern);
+
+            const optimizedTime = measureExportTime(editor, 'optimized');
+            const originalTime = measureExportTime(editor, 'original');
+            
+            const improvement = ((originalTime - optimizedTime) / originalTime * 100);
+            const pass = optimizedTime <= originalTime || improvement > -10;
+
+            return {
+                pass: pass,
+                message: `${size}x${size} (${pattern}): 优化版 ${optimizedTime.toFixed(2)}ms vs 原版 ${originalTime.toFixed(2)}ms，提升 ${improvement.toFixed(1)}%`,
+                size: size,
+                pattern: pattern,
+                optimizedTime: optimizedTime,
+                originalTime: originalTime,
+                improvement: improvement
+            };
+        }
+
+        function measureExportTime(editor, version) {
+            const startTime = performance.now();
+            
+            if (version === 'original') {
+                exportPNGOriginal.call(editor);
+            } else {
+                exportPNGOptimized.call(editor);
+            }
+            
+            return performance.now() - startTime;
+        }
+
+        function exportPNGOriginal() {
+            const scale = 20;
+            const canvas = document.createElement('canvas');
+            canvas.width = this.width * scale;
+            canvas.height = this.height * scale;
+            const ctx = canvas.getContext('2d');
+
+            const colorBlocks = new Map();
+            for (let y = 0; y < this.height; y++) {
+                for (let x = 0; x < this.width; x++) {
+                    const color = this.pixels[y][x];
+                    if (!colorBlocks.has(color)) {
+                        colorBlocks.set(color, []);
+                    }
+                    colorBlocks.get(color).push({ x, y });
+                }
+            }
+
+            colorBlocks.forEach((blocks, color) => {
+                ctx.fillStyle = color;
+                blocks.forEach(block => {
+                    ctx.fillRect(block.x * scale, block.y * scale, scale, scale);
+                });
+            });
+
+            return canvas.toDataURL('image/png');
+        }
+
+        function exportPNGOptimized() {
+            const scale = 20;
+            const canvas = document.createElement('canvas');
+            canvas.width = this.width * scale;
+            canvas.height = this.height * scale;
+            const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            const colorRects = new Map();
+            for (let y = 0; y < this.height; y++) {
+                let x = 0;
+                while (x < this.width) {
+                    const color = this.pixels[y][x];
+                    let width = 1;
+                    while (x + width < this.width && this.pixels[y][x + width] === color) {
+                        width++;
+                    }
+                    
+                    if (!colorRects.has(color)) {
+                        colorRects.set(color, []);
+                    }
+                    colorRects.get(color).push({
+                        x: x * scale,
+                        y: y * scale,
+                        width: width * scale,
+                        height: scale
+                    });
+                    
+                    x += width;
+                }
+            }
+
+            colorRects.forEach((rects, color) => {
+                ctx.fillStyle = color;
+                rects.forEach(rect => {
+                    ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
+                });
+            });
+
+            return canvas.toDataURL('image/png');
+        }
+
+        function renderPerformanceComparison(data) {
+            const chart = document.getElementById('exportChart');
+            chart.style.display = 'block';
+            
+            const patterns = [...new Set(data.map(d => d.pattern))];
+            const sizes = [...new Set(data.map(d => d.size))].sort((a, b) => a - b);
+            
+            let html = '<h3 style="margin-bottom: 15px; color: #333;">📊 导出性能对比</h3>';
+            
+            html += '<table class="comparison-table">';
+            html += '<tr><th>尺寸</th><th>图案</th><th>原版 (ms)</th><th>优化版 (ms)</th><th>提升率</th></tr>';
+            
+            data.forEach(item => {
+                const improvementClass = item.improvement > 0 ? 'improvement' : 'regression';
+                const improvementSign = item.improvement > 0 ? '+' : '';
+                html += `
+                    <tr>
+                        <td>${item.size}x${item.size}</td>
+                        <td>${item.pattern}</td>
+                        <td>${item.originalTime.toFixed(2)}</td>
+                        <td>${item.optimizedTime.toFixed(2)}</td>
+                        <td class="${improvementClass}">${improvementSign}${item.improvement.toFixed(1)}%</td>
+                    </tr>
+                `;
+            });
+            html += '</table>';
+
+            html += '<h4 style="margin: 20px 0 10px; color: #333;">📈 64x64 尺寸对比</h4>';
+            const data64 = data.filter(d => d.size === 64);
+            const maxTime = Math.max(...data64.map(d => Math.max(d.originalTime, d.optimizedTime)));
+            
+            data64.forEach(item => {
+                const origWidth = (item.originalTime / maxTime) * 80;
+                const optWidth = (item.optimizedTime / maxTime) * 80;
+                html += `
+                    <div style="margin: 15px 0;">
+                        <div style="font-weight: 500; margin-bottom: 5px;">${item.pattern}</div>
+                        <div class="bar-container">
+                            <div class="bar-label">原版</div>
+                            <div class="bar bar-original" style="width: ${origWidth}%;">
+                                ${item.originalTime.toFixed(2)}ms
+                            </div>
+                        </div>
+                        <div class="bar-container">
+                            <div class="bar-label">优化版</div>
+                            <div class="bar bar-optimized" style="width: ${optWidth}%;">
+                                ${item.optimizedTime.toFixed(2)}ms
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+
+            chart.innerHTML = html;
+        }
+
+        function clearExportResults() {
+            document.getElementById('exportResults').innerHTML = '';
+            document.getElementById('exportChart').style.display = 'none';
+            document.getElementById('exportSummary').style.display = 'none';
+        }
+
+        function runColorStateTests() {
+            initEditor();
+            colorPassCount = 0;
+            colorFailCount = 0;
+            const results = document.getElementById('colorResults');
+            results.innerHTML = '';
+
+            logResult('colorResults', '🎨 开始颜色状态恢复测试...', 'info');
+            logResult('colorResults', '----------------------------------------', 'info');
+
+            const tests = [
+                testHistorySavesCurrentColor,
+                testUndoRestoresCurrentColor,
+                testRedoRestoresCurrentColor,
+                testPaletteApplySetsCurrentColor,
+                testTemplateApplySetsCurrentColor
+            ];
+
+            tests.forEach(test => {
+                initEditor();
+                const result = test();
+                if (result.pass) {
+                    colorPassCount++;
+                    logResult('colorResults', `✅ ${result.message}`, 'pass');
+                } else {
+                    colorFailCount++;
+                    logResult('colorResults', `❌ ${result.message}`, 'fail');
+                }
+            });
+
+            const summary = document.getElementById('colorSummary');
+            summary.style.display = 'block';
+            summary.innerHTML = `
+                <div class="summary-item">✅ 通过: ${colorPassCount} 项</div>
+                <div class="summary-item">❌ 失败: ${colorFailCount} 项</div>
+                <div class="summary-item">📊 通过率: ${((colorPassCount / tests.length) * 100).toFixed(1)}%</div>
+            `;
+        }
+
+        function testHistorySavesCurrentColor() {
+            editor.currentColor = '#00FF00';
+            editor.setPixel(0, 0, '#00FF00');
+            editor.saveState();
+            
+            const lastState = editor.history[editor.history.length - 1];
+            const result = lastState.currentColor === '#00FF00';
+            return assert(result, 
+                `历史记录应保存currentColor，预期: #00FF00，实际: ${lastState.currentColor}`);
+        }
+
+        function testUndoRestoresCurrentColor() {
+            editor.currentColor = '#FF0000';
+            editor.saveState();
+            
+            editor.currentColor = '#0000FF';
+            editor.setPixel(0, 0, '#0000FF');
+            editor.saveState();
+            
+            editor.undo();
+            
+            const result = editor.currentColor === '#FF0000';
+            return assert(result, 
+                `撤销后应恢复之前的currentColor，预期: #FF0000，实际: ${editor.currentColor}`);
+        }
+
+        function testRedoRestoresCurrentColor() {
+            editor.currentColor = '#FF0000';
+            editor.saveState();
+            
+            editor.currentColor = '#0000FF';
+            editor.setPixel(0, 0, '#0000FF');
+            editor.saveState();
+            
+            editor.undo();
+            editor.redo();
+            
+            const result = editor.currentColor === '#0000FF';
+            return assert(result, 
+                `重做后应恢复currentColor，预期: #0000FF，实际: ${editor.currentColor}`);
+        }
+
+        function testPaletteApplySetsCurrentColor() {
+            const testPalette = PixelTemplates.recommendedPalettes[0];
+            editor.applyPalette(testPalette);
+            
+            const result = editor.currentColor === testPalette.colors[0];
+            return assert(result, 
+                `应用调色板后currentColor应设为第一个颜色，预期: ${testPalette.colors[0]}，实际: ${editor.currentColor}`);
+        }
+
+        function testTemplateApplySetsCurrentColor() {
+            const testTemplate = PixelTemplates.templates[0];
+            editor.applyTemplate(testTemplate);
+            
+            const result = editor.currentColor === testTemplate.palette[0];
+            return assert(result, 
+                `应用模板后currentColor应设为第一个调色板颜色，预期: ${testTemplate.palette[0]}，实际: ${editor.currentColor}`);
+        }
+
+        function clearColorResults() {
+            document.getElementById('colorResults').innerHTML = '';
+            document.getElementById('colorSummary').style.display = 'none';
+        }
+
+        function runAllTests() {
+            document.getElementById('allResults').innerHTML = '';
+            logResult('allResults', '🧪 运行所有测试...', 'info');
+            
+            runUndoTests();
+            runExportPerformanceTests();
+            runColorStateTests();
+            
+            const totalPass = undoPassCount + exportPassCount + colorPassCount;
+            const totalFail = undoFailCount + exportFailCount + colorFailCount;
+            const totalTests = totalPass + totalFail;
+
+            const summary = document.getElementById('allSummary');
+            summary.style.display = 'block';
+            summary.innerHTML = `
+                <div class="summary-item">✅ 总通过: ${totalPass} 项</div>
+                <div class="summary-item">❌ 总失败: ${totalFail} 项</div>
+                <div class="summary-item">📊 总通过率: ${((totalPass / totalTests) * 100).toFixed(1)}%</div>
+                <div class="summary-item" style="margin-top: 10px; color: ${totalFail === 0 ? '#28a745' : '#dc3545'};">
+                    ${totalFail === 0 ? '🎉 所有测试通过！' : '⚠️ 部分测试失败，请检查'}
+                </div>
+            `;
+        }
+
+        window.onload = function() {
+            initEditor();
+        };
+    </script>
+</body>
+</html>
